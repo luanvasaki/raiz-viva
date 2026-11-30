@@ -2,6 +2,8 @@
 
 Prevenção de queda de árvores no Butantã: mapa de risco climático, painel de gestão e app do cidadão com fotos validadas e recompensas.
 
+🥈 **2º lugar no Desafio Empreende com IA (Google, 2026).**
+
 Para abrir, dê dois cliques em `index.html` ou rode `python3 -m http.server 8080` nesta pasta e acesse http://localhost:8080.
 
 Como o sistema funciona: `docs/ARQUITETURA.md`.
