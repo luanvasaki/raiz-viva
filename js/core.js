@@ -79,6 +79,7 @@
     view: "map",
     mode: "rain",
     windKmh: 55,
+    soilMm: null, // chuva real acumulada em 24 h (modo "Agora" ou hora da previsão); null = cenário simulado
     basemap: "light",
     showHeat: true, showGreen: true, showAlerts: true, showPoints: true, showRadius: true, onlyHigh: false,
     search: "",

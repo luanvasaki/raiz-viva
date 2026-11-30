@@ -363,7 +363,9 @@
         <div><dt>Muito alto a partir de</dt><dd class="mono">${g45 ? g45 + " km/h" : "acima de 90 km/h"}</dd></div>
         <div><dt>Índice agora (${S.windKmh} km/h)</dt><dd class="mono"><span class="wl-dot" style="background:${lv.color}"></span>${RV.wind.index(t).toFixed(0)} · ${lv.label}</dd></div>
         <div><dt>Prioridade de vistoria</dt><dd class="mono">nº ${w.posicao} de ${RV.wind.rows.length}</dd></div>
+        <div><dt>Efeito da chuva (${String(RV.soilMm()).replace(".", ",")} mm)</dt><dd class="mono">×${RV.wind.rainFactor(t).toFixed(2).replace(".", ",")} no índice · +${Math.round(RV.rainBoost(t))} pts no risco</dd></div>
       </dl>
+      ${RV.rootReasons(t).length ? `<p class="fine">Raiz mais sensível à chuva: ${RV.esc(RV.rootReasons(t).join(", "))}.</p>` : ""}
       ${peak ? `<p class="callout ${hit ? "" : "ok"}">${hit ? `<b>Atenção:</b> a previsão tem rajada de ${peak.gust} km/h em ${peak.time.toLocaleString("pt-BR", { weekday: "short", hour: "2-digit", minute: "2-digit" })}, acima do limite desta árvore.` : `Previsão das próximas 48 h: rajada máxima de ${peak.gust} km/h, abaixo do limite desta árvore.`}</p>` : ""}
       <p class="fine">Sinais usados: ${w.sinais.length ? RV.esc(w.sinais.join(", ")) : "nenhum sinal de dano na inspeção"}. ${w.estabilidade ? `Fica entre as 30 prioritárias em ${w.estabilidade}% das 500 simulações com pesos sorteados.` : ""} ${w.interna ? "" : "Sem análise interna: o índice pode estar subestimado."} Índice exploratório, não é probabilidade de queda.</p>
     </section>`;

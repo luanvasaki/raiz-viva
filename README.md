@@ -56,10 +56,14 @@ O que já roda de verdade no cliente: o mapa, o índice de risco, o modelo de ve
 A prioridade é código determinístico, a partir dos sinais da inspeção e dos sinais confirmados na foto, com método inspirado no ISA TRAQ (nível 1). O modelo de vento do grupo (o mesmo do notebook `mapas_arvores_vento_simulado_atual.ipynb`, implementado em `js/windmodel.js`) combina dano, porte e rajada:
 
 ```
-índice     = 100 × dano × (0,5 + 0,5 × porte) × min((rajada / 90)², 1)
-prioridade = 100 × dano × (0,5 + 0,5 × porte) × alvos        (não usa vento)
+índice     = 100 × dano × (0,5 + 0,5 × porte) × min((rajada / 90)², 1) × (1 + 0,5 × saturação × raiz)
+prioridade = 100 × dano × (0,5 + 0,5 × porte) × alvos        (não usa vento nem chuva)
+saturação  = (chuva em 24 h − 10 mm) / 50 mm, entre 0 e 1
+raiz       = vulnerabilidade da raiz e da base, de 0,15 a 1 (raiz exposta, inclinação, base cimentada, árvore morta, copa desequilibrada, cupim…)
 níveis: Baixo < 10 ≤ Moderado < 25 ≤ Alto < 45 ≤ Muito alto
 ```
+
+**Chuva no risco.** Solo encharcado segura menos a raiz, e 33% das quedas no centro de SP começaram por ela. No modo "Agora", a chuva usada é a real das últimas 24 h; numa hora da previsão, é a chuva acumulada até ela; nos cenários simulados, deriva do cenário. O risco do mapa soma até 24 × saturação × raiz pontos.
 
 É um **índice exploratório** para priorizar vistoria, com hipóteses ainda não validadas em campo. Há um teste de estabilidade do ranking (500 simulações com pesos sorteados) para ver quais árvores continuam entre as 30 prioritárias.
 

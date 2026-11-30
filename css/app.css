@@ -776,3 +776,5 @@ body.hc .tiles-muted { filter: grayscale(1) contrast(1.1); }
 .fc-tr .fc-rain { fill: var(--civic); opacity: .35; }
 .fc-tr .fc-temp { fill: none; stroke: var(--r3); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .fc-sum { font-size: 13px; color: var(--ink-2); margin: 0 0 8px; }
+.soil-readout { margin: 8px 0 0; font-size: 13.5px; color: var(--ink-2); }
+.soil-readout b { color: var(--civic); }

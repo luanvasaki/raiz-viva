@@ -4,7 +4,8 @@
      dano (0 a 1)      = 1 − Π(1 − peso) dos sinais da inspeção; para oco e % de deterioração vale só o maior
      ajuste de porte   = 0,5 + 0,5 × porte (posição relativa de altura e área de copa; ausente = 0,5)
      fator vento       = (rajada / 90)², no máximo 1
-   Prioridade = 100 × dano × ajuste de porte × alvos (não usa vento).
+     fator chuva       = 1 + 0,5 × saturação do solo × vulnerabilidade da raiz (acrescentado; ver risk.js)
+   Prioridade = 100 × dano × ajuste de porte × alvos (não usa vento nem chuva).
    Níveis: Baixo < 10 ≤ Moderado < 25 ≤ Alto < 45 ≤ Muito alto.
 
    É um ÍNDICE EXPLORATÓRIO para priorizar vistoria, NÃO é probabilidade de queda. Os pesos e a
@@ -115,16 +116,25 @@
   };
 
   W.factor = (gust) => Math.min(Math.pow(gust / W.REF, 2), 1);
-  W.index = (t, gust = RV.state.windKmh) => { const r = model.get(t.id); return r ? 100 * r.dano * r.aj * W.factor(gust) : 0; };
+  /* chuva: o solo encharcado multiplica o índice por até 1 + W.RAIN × vulnerabilidade da raiz */
+  W.RAIN = 0.5;
+  W.rainFactor = (t, mm = RV.soilMm()) => 1 + W.RAIN * RV.saturation(mm) * RV.rootVuln(t);
+  W.index = (t, gust = RV.state.windKmh, mm = RV.soilMm()) => { const r = model.get(t.id); return r ? 100 * r.dano * r.aj * W.factor(gust) * W.rainFactor(t, mm) : 0; };
   W.level = (v) => (v >= 45 ? W.LEVELS[3] : v >= 25 ? W.LEVELS[2] : v >= 10 ? W.LEVELS[1] : W.LEVELS[0]);
-  /* rajada a partir da qual a árvore chega ao nível "Alto" (índice 25); null = não chega nem a 90 km/h */
-  W.threshold = (t, idx = 25) => {
+  /* rajada a partir da qual a árvore chega ao nível "Alto" (índice 25), com a chuva atual; null = não chega nem a 90 km/h */
+  W.threshold = (t, idx = 25, mm = RV.soilMm()) => {
     const r = model.get(t.id);
     if (!r || r.dano <= 0) return null;
-    const g = W.REF * Math.sqrt(idx / (100 * r.dano * r.aj));
+    const g = W.REF * Math.sqrt(idx / (100 * r.dano * r.aj * W.rainFactor(t, mm)));
     return g <= W.REF ? Math.round(g) : null;
   };
-  W.countAt = (gust, minIdx = 25) => W.rows ? W.rows.filter((r) => 100 * r.dano * r.aj * W.factor(gust) >= minIdx).length : 0;
+  W.countAt = (gust, minIdx = 25, mm = RV.soilMm()) => W.rows ? W.rows.filter((r) => 100 * r.dano * r.aj * W.factor(gust) * W.rainFactor(r.t, mm) >= minIdx).length : 0;
+  /* chuva acumulada nas 24 h anteriores à hora i da previsão: parte da chuva já caída + a chuva prevista até lá */
+  W.soilAt = (i) => {
+    const fc = W.forecast || [], past = (W.live && W.live.rain24) || 0;
+    const ahead = fc.slice(Math.max(0, i - 23), i + 1).reduce((a, h) => a + (h.rainMm || 0), 0);
+    return Math.round((past * Math.max(0, 23 - i) / 24 + ahead) * 10) / 10;
+  };
 
   /* ---------- tempo de agora e previsão: vento, temperatura e chuva (modelo; não é medição) ---------- */
   W.live = null;      // { gust, speed, dir, time }

@@ -57,13 +57,38 @@
     return t.hl == null ? ov.health : Math.min(t.hl, ov.health);
   };
 
-  RV.risk = (t, wind = RV.state.windKmh) => {
+  /* ---------- chuva e solo encharcado ----------
+     Solo saturado segura menos a raiz: no centro de SP, 33% das quedas começaram pela raiz.
+     soilMm = chuva acumulada na janela de 24 h (real, no modo "Agora" ou numa hora da previsão;
+     nos cenários simulados, deriva da intensidade de chuva do cenário).
+     Saturação: 0 até 10 mm, sobe em linha e chega a 1 com 60 mm. Hipótese do grupo, não validada. */
+  RV.SOIL_MIN = 10; RV.SOIL_FULL = 60;
+  RV.soilMm = () => (RV.state.soilMm != null ? RV.state.soilMm : RV.rainMm(RV.state.windKmh));
+  RV.saturation = (mm = RV.soilMm()) => RV.clamp((mm - RV.SOIL_MIN) / (RV.SOIL_FULL - RV.SOIL_MIN), 0, 1);
+  /* Vulnerabilidade da raiz e da base (0 a 1): combina os sinais como 1 − Π(1 − v).
+     Toda árvore tem um mínimo (0,15): com o solo encharcado, a ancoragem de qualquer uma piora. */
+  RV.ROOT_SIGNS = [
+    { v: 0.15, why: "toda árvore perde ancoragem com solo encharcado", test: () => true },
+    { v: 0.45, why: "raiz exposta ou calçada levantada", test: (t) => RV.hasSignal(t, "raiz") },
+    { v: 0.40, why: "tronco inclinado", test: (t) => RV.hasSignal(t, "inclinacao") },
+    { v: 0.35, why: "base cimentada (colo asfixiado)", test: (t) => RV.hasSignal(t, "colo") },
+    { v: 0.40, why: "árvore morta", test: (t) => t.st === "Morta" },
+    { v: 0.25, why: "copa desequilibrada", test: (t) => RV.hasFlag(t, F.COPA_DESEQ) || RV.hasSignal(t, "podaDrastica") },
+    { v: 0.20, why: "bifurcada ou com vários troncos na base", test: (t) => /bifurca|múltiplo/i.test(String(t.dap || "")) },
+    { v: 0.20, why: "cupim (ataca a base e as raízes)", test: (t) => RV.hasFlag(t, F.CUPIM) || RV.hasSignal(t, "cupim") }
+  ];
+  RV.rootVuln = (t) => 1 - RV.ROOT_SIGNS.reduce((a, s) => (s.test(t) ? a * (1 - s.v) : a), 1);
+  RV.rootReasons = (t) => RV.ROOT_SIGNS.slice(1).filter((s) => s.test(t)).map((s) => s.why);
+  /* pontos somados ao risco do mapa: 24 × saturação × vulnerabilidade (cerca de 4 para uma árvore sem sinais, até 16 para a raiz mais vulnerável) */
+  RV.rainBoost = (t, mm = RV.soilMm()) => RV.saturation(mm) * 24 * RV.rootVuln(t);
+
+  RV.risk = (t, wind = RV.state.windKmh, mm = RV.soilMm()) => {
     const stormDelta = (wind - 55) / 30;
     const windBoost = stormDelta * (16 + (t.wf || 0.4) * 26);
     const ov = RV.overlay.get(t.id);
     const citizen = ov ? ov.penalty : 0;
     const sched = RV.isScheduled(t.id) ? -28 : 0;
-    return RV.clamp(Math.round((t.rk || 20) + windBoost + citizen + sched), 5, 100);
+    return RV.clamp(Math.round((t.rk || 20) + windBoost + RV.rainBoost(t, mm) + citizen + sched), 5, 100);
   };
 
   RV.hasFlag = (t, idx) => !!(t.fl && t.fl[idx]);

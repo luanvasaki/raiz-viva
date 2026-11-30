@@ -122,7 +122,7 @@
     return p;
   };
   const baseRisk = RV.risk;
-  RV.risk = (t, wind) => { const r = baseRisk(t, wind); const p = A.penaltyFor(t); return p ? RV.clamp(r + p, 5, 100) : r; };
+  RV.risk = (t, wind, mm) => { const r = baseRisk(t, wind, mm); const p = A.penaltyFor(t); return p ? RV.clamp(r + p, 5, 100) : r; };
   const baseHist = RV.treeHistory;
   RV.treeHistory = (t) => {
     const items = baseHist(t);
