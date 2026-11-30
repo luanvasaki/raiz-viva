@@ -102,6 +102,47 @@
     A.setWind(RV.clamp(h.gust, 15, 85));
     renderForecast();
   };
+
+  /* ---------- tempo de agora + temperatura e chuva das próximas 48 h ---------- */
+  const deg = (v) => (v == null ? "–" : `${Math.round(v)}°`);
+  const mm = (v) => (v == null ? "–" : `${v < 10 ? v.toFixed(1).replace(".", ",") : Math.round(v)} mm`);
+  const sum = (arr, k) => arr.reduce((a, h) => a + (h[k] || 0), 0);
+  function nowCard(lv, fc) {
+    if (!lv || lv.temp == null) return "";
+    const next24 = (fc || []).slice(0, 24);
+    const rainNext = sum(next24, "rainMm");
+    const wet = (lv.rain24 || 0) + rainNext;
+    const stormMax = next24.reduce((a, h) => Math.max(a, h.storm || 0), 0);
+    const hot = next24.reduce((a, h) => Math.max(a, h.temp == null ? -99 : h.temp), lv.temp);
+    const notes = [];
+    if (wet >= 30) notes.push(`<b>Solo encharcado:</b> ${mm(lv.rain24)} nas últimas 24 h e ${mm(rainNext)} previstos nas próximas 24 h. Solo saturado segura menos a raiz; árvores com problema na raiz ou inclinadas merecem atenção.`);
+    if (stormMax >= 40) notes.push(`<b>Tempestade:</b> até ${stormMax}% de chance nas próximas 24 h. Rajadas fortes e chuva intensa costumam vir juntas.`);
+    if (hot >= 32) notes.push(`<b>Calor:</b> máxima de ${deg(hot)} prevista. Tarde quente favorece temporal no fim do dia.`);
+    return `<div class="wx-now">
+      <div class="wx-now-main"><span class="wx-now-t mono">${deg(lv.temp)}</span><span class="wx-now-c">${RV.esc(lv.cond || "Tempo agora")}<small>sensação ${deg(lv.feels)}${lv.tMax != null ? ` · 24 h: ${deg(lv.tMin)} a ${deg(lv.tMax)}` : ""}</small></span></div>
+      <dl class="wx-now-kv">
+        <div><dt>Chance de chuva</dt><dd class="mono">${lv.rainProb == null ? "–" : lv.rainProb + "%"}</dd></div>
+        <div><dt>Chuva em 24 h</dt><dd class="mono">${mm(lv.rain24)}</dd></div>
+        <div><dt>Umidade</dt><dd class="mono">${lv.humidity == null ? "–" : lv.humidity + "%"}</dd></div>
+        ${lv.storm != null ? `<div><dt>Tempestade</dt><dd class="mono">${lv.storm}%</dd></div>` : ""}
+      </dl>
+      ${notes.map((n) => `<p class="callout wx-note">${n}</p>`).join("")}
+    </div>`;
+  }
+  function tempRainChart(fc) {
+    const pts = fc.filter((h) => h.temp != null);
+    if (pts.length < 2) return "";
+    const ts = pts.map((h) => h.temp), lo = Math.floor(Math.min(...ts)) - 1, hi = Math.ceil(Math.max(...ts)) + 1;
+    const w = 100 / fc.length, y = (t) => 4 + (1 - (t - lo) / (hi - lo)) * 36;
+    const rain = fc.map((h, i) => { const p = h.rainProb || 0; const ht = (p / 100) * 40; return p ? `<rect x="${(i * w).toFixed(2)}" y="${(44 - ht).toFixed(1)}" width="${(w - 0.6).toFixed(2)}" height="${ht.toFixed(1)}" class="fc-rain"><title>${hourLabel(h.time)}: ${p}% de chance de chuva${h.rainMm ? `, ${mm(h.rainMm)}` : ""}</title></rect>` : ""; }).join("");
+    const line = fc.map((h, i) => (h.temp == null ? null : `${(i * w + w / 2).toFixed(2)},${y(h.temp).toFixed(1)}`)).filter(Boolean).join(" ");
+    const iMax = fc.reduce((b, h, i) => (h.temp != null && h.temp > (fc[b].temp ?? -99) ? i : b), 0);
+    const iMin = fc.reduce((b, h, i) => (h.temp != null && h.temp < (fc[b].temp ?? 99) ? i : b), 0);
+    const rainTotal = sum(fc, "rainMm"), probMax = fc.reduce((a, h) => Math.max(a, h.rainProb || 0), 0);
+    return `<div class="fc-head fc-head-2"><span>Temperatura e chuva</span><span><i class="lg lg-t"></i>°C <i class="lg lg-r"></i>chuva %</span></div>
+      <svg viewBox="0 0 100 46" preserveAspectRatio="none" class="fc-bars fc-tr" role="img" aria-label="Temperatura e chance de chuva por hora nas próximas 48 horas">${rain}<polyline points="${line}" class="fc-temp" /></svg>
+      <p class="fc-sum mono">Máx ${deg(fc[iMax].temp)} (${hourLabel(fc[iMax].time)}) · Mín ${deg(fc[iMin].temp)} (${hourLabel(fc[iMin].time)}) · Chuva até ${probMax}%${rainTotal >= 0.1 ? `, ${mm(rainTotal)} no total` : ""}</p>`;
+  }
   function renderForecast() {
     const box = RV.$("#forecast"), fc = RV.wind.forecast, lv = RV.wind.live;
     RV.$("#wx-live-val").textContent = lv ? `${lv.gust} km/h` : "sem dado";
@@ -114,10 +155,11 @@
     const top = [];
     fc.map((h, i) => ({ h, i })).sort((a, b) => b.h.gust - a.h.gust).forEach((x) => { if (top.length < 3 && top.every((y) => Math.abs(y.i - x.i) >= 3)) top.push(x); });
     const sel = fcHour != null ? fc[fcHour] : null;
-    box.innerHTML = `<div class="fc-head"><span>Rajadas nas próximas 48 h</span><span>toque numa hora</span></div>
+    box.innerHTML = `${nowCard(lv, fc)}<div class="fc-head"><span>Rajadas nas próximas 48 h</span><span>toque numa hora</span></div>
       <svg viewBox="0 0 100 46" preserveAspectRatio="none" class="fc-bars" role="img" aria-label="Previsão de rajadas por hora">${bars}<line x1="0" x2="100" y1="${y65.toFixed(1)}" y2="${y65.toFixed(1)}" class="fc-line" /></svg>
       <p class="fc-sub">Horas de vento mais forte</p>
       <div class="fc-peaks">${top.map(({ h, i }) => { const n = RV.wind.countAt(h.gust); return `<button class="fc-peak ${fcHour === i ? "on" : ""}" data-h="${i}"><b>${hourLabel(h.time)}</b><span>${h.gust} km/h</span><small>${n ? `${n} em nível alto` : "nenhuma em nível alto"}</small></button>`; }).join("")}</div>
+      ${tempRainChart(fc)}
       ${sel ? `<p class="fc-note">Mapa mostrando <b>${hourLabel(sel.time)}</b>, rajada de ${sel.gust} km/h: <b>${RV.wind.countAt(sel.gust)}</b> árvores em nível alto e <b>${RV.wind.countAt(sel.gust, 45)}</b> em muito alto.</p>` : ""}
       <small class="fine">Fonte: ${RV.wind.source}. Índice do modelo de vento do grupo; não é probabilidade de queda.</small>`;
     RV.$$("[data-h]", box).forEach((b) => b.addEventListener("click", () => A.analyzeHour(Number(b.dataset.h))));

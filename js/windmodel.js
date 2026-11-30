@@ -126,10 +126,13 @@
   };
   W.countAt = (gust, minIdx = 25) => W.rows ? W.rows.filter((r) => 100 * r.dano * r.aj * W.factor(gust) >= minIdx).length : 0;
 
-  /* ---------- vento de agora e previsão (Open-Meteo, modelo; não é medição) ---------- */
+  /* ---------- tempo de agora e previsão: vento, temperatura e chuva (modelo; não é medição) ---------- */
   W.live = null;      // { gust, speed, dir, time }
   W.forecast = null;  // [{ time: Date, gust }]
   const CENTER = [-23.5565, -46.7380];
+  const num = (v) => (typeof v === "number" && isFinite(v) ? v : null);
+  /* códigos de tempo da OMM usados pelo Open-Meteo */
+  const WMO = (c) => (c == null ? "" : c === 0 ? "Céu limpo" : c <= 2 ? "Parcialmente nublado" : c === 3 ? "Nublado" : c <= 48 ? "Neblina" : c <= 57 ? "Garoa" : c <= 67 ? "Chuva" : c <= 77 ? "Neve" : c <= 82 ? "Pancadas de chuva" : c <= 86 ? "Neve" : "Tempestade");
   W.compass = (deg) => ["N", "NE", "L", "SE", "S", "SO", "O", "NO"][Math.floor(((deg + 22.5) % 360) / 45)];
   /* Google Weather API (Google Maps Platform): condição atual + previsão por hora */
   async function fetchGoogle() {
@@ -141,17 +144,40 @@
     let token = "";
     for (let page = 0; page < 3 && hours.length < 48; page++) {
       const j = await get(`https://weather.googleapis.com/v1/forecast/hours:lookup?key=${key}&${loc}&hours=48&pageSize=24${token ? "&pageToken=" + encodeURIComponent(token) : ""}`);
-      (j.forecastHours || []).forEach((h) => hours.push({ time: new Date(h.interval.startTime), gust: Math.round((h.wind && h.wind.gust && h.wind.gust.value) || (h.wind && h.wind.speed && h.wind.speed.value) || 0) }));
+      (j.forecastHours || []).forEach((h) => {
+        const pr = h.precipitation || {};
+        hours.push({
+          time: new Date(h.interval.startTime),
+          gust: Math.round((h.wind && h.wind.gust && h.wind.gust.value) || (h.wind && h.wind.speed && h.wind.speed.value) || 0),
+          temp: num(h.temperature && h.temperature.degrees),
+          rainProb: num(pr.probability && pr.probability.percent),
+          rainMm: num(pr.qpf && pr.qpf.quantity),
+          storm: num(h.thunderstormProbability)
+        });
+      });
       if (!j.nextPageToken) break; token = j.nextPageToken;
     }
     const w = cur.wind || {};
-    W.live = { gust: Math.round((w.gust && w.gust.value) || (w.speed && w.speed.value) || 0), speed: Math.round((w.speed && w.speed.value) || 0), dir: (w.direction && w.direction.degrees) || 0, time: cur.currentTime || "" };
+    const pc = cur.precipitation || {}, hist = cur.currentConditionsHistory || {};
+    W.live = {
+      gust: Math.round((w.gust && w.gust.value) || (w.speed && w.speed.value) || 0), speed: Math.round((w.speed && w.speed.value) || 0), dir: (w.direction && w.direction.degrees) || 0, time: cur.currentTime || "",
+      temp: num(cur.temperature && cur.temperature.degrees),
+      feels: num(cur.feelsLikeTemperature && cur.feelsLikeTemperature.degrees),
+      cond: (cur.weatherCondition && cur.weatherCondition.description && cur.weatherCondition.description.text) || "",
+      humidity: num(cur.relativeHumidity),
+      rainProb: num(pc.probability && pc.probability.percent),
+      rain24: num(hist.qpf && hist.qpf.quantity),
+      storm: num(cur.thunderstormProbability),
+      tMax: num(hist.maxTemperature && hist.maxTemperature.degrees),
+      tMin: num(hist.minTemperature && hist.minTemperature.degrees)
+    };
     W.forecast = hours.slice(0, 48);
     W.source = "Google Weather API";
   }
   W.fetch = async () => {
     const url = "https://api.open-meteo.com/v1/forecast?latitude=" + CENTER[0] + "&longitude=" + CENTER[1] +
-      "&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=wind_gusts_10m&forecast_days=3" +
+      "&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,apparent_temperature,relative_humidity_2m,weather_code" +
+      "&hourly=wind_gusts_10m,temperature_2m,precipitation_probability,precipitation&past_hours=24&forecast_days=3" +
       "&wind_speed_unit=kmh&timezone=America%2FSao_Paulo";
     if (RV.google()) {
       try { await fetchGoogle(); RV.emit("wind-data"); return W.live; }
@@ -162,10 +188,18 @@
       const res = await fetch(url, { signal: ctl.signal }); clearTimeout(tm);
       if (!res.ok) throw new Error(res.status);
       const j = await res.json();
-      W.live = { gust: Math.round(j.current.wind_gusts_10m), speed: Math.round(j.current.wind_speed_10m), dir: j.current.wind_direction_10m, time: j.current.time.replace("T", " ") };
-      const now = Date.now() - 3600000;
-      W.forecast = j.hourly.time.map((tm, i) => ({ time: new Date(tm), gust: Math.round(j.hourly.wind_gusts_10m[i] || 0) }))
-        .filter((h) => h.time.getTime() >= now).slice(0, 48);
+      const H = j.hourly, c = j.current, nowMs = Date.now();
+      const all = H.time.map((tm, i) => ({ time: new Date(tm), gust: Math.round(H.wind_gusts_10m[i] || 0), temp: num(H.temperature_2m[i]), rainProb: num(H.precipitation_probability[i]), rainMm: num(H.precipitation[i]), storm: null }));
+      const past = all.filter((h) => h.time.getTime() < nowMs - 3600000 && h.time.getTime() >= nowMs - 25 * 3600000);
+      const curH = all.find((h) => h.time.getTime() >= nowMs - 3600000);
+      W.live = {
+        gust: Math.round(c.wind_gusts_10m), speed: Math.round(c.wind_speed_10m), dir: c.wind_direction_10m, time: c.time.replace("T", " "),
+        temp: num(c.temperature_2m), feels: num(c.apparent_temperature), humidity: num(c.relative_humidity_2m),
+        cond: WMO(c.weather_code), rainProb: curH ? curH.rainProb : null,
+        rain24: past.length ? past.reduce((a, h) => a + (h.rainMm || 0), 0) : null, storm: null,
+        tMax: past.length ? Math.max(...past.map((h) => h.temp)) : null, tMin: past.length ? Math.min(...past.map((h) => h.temp)) : null
+      };
+      W.forecast = all.filter((h) => h.time.getTime() >= nowMs - 3600000).slice(0, 48);
       W.source = RV.google() ? "Open-Meteo (Google Weather API falhou)" : "Open-Meteo (sem chave Google em js/config.js)";
     } catch (e) {
       W.live = null; W.forecast = null; W.source = null;

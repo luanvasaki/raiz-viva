@@ -23,6 +23,7 @@ Três entradas no mesmo sistema (no celular: Mapa, Missões, Fotografar, Pontos 
 ### Mapa de risco
 - Camadas de risco na chuva, estrutura e porte, vento × saúde, saúde (oco, fungo, cupim, árvore morta), conflito com a rede elétrica, data das fotos, mancha de risco e alertas.
 - Controle de cenário climático (chuva e rajadas) para recalcular a prioridade.
+- Tempo de agora e das próximas 48 h (Google Weather API): temperatura, sensação, chance e volume de chuva, chuva acumulada em 24 h, umidade e chance de tempestade, com avisos de solo encharcado, tempestade e calor.
 - Índice relativo de 0 a 100 para **ordenar vistorias**. Não é a chance de a árvore cair — isso está escrito na própria interface.
 - Alertas com foto no mapa (estilo Waze): galho, árvore caída, inclinação, fios, rachadura ou raiz.
 

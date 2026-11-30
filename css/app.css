@@ -758,3 +758,21 @@ body.hc .tiles-muted { filter: grayscale(1) contrast(1.1); }
   .wx-btn:not(.wx-live) small { display: none; }
   .wx-btn { min-height: 46px; }
 }
+
+/* tempo de agora + temperatura e chuva */
+.wx-now { margin: 4px 0 14px; padding: 12px; border: 1px solid var(--rule); border-radius: var(--r-md); background: var(--surface); }
+.wx-now-main { display: flex; align-items: center; gap: 12px; }
+.wx-now-t { font-size: 34px; font-weight: 700; line-height: 1; color: var(--ink); }
+.wx-now-c { display: flex; flex-direction: column; font-weight: 600; font-size: 15px; color: var(--ink); }
+.wx-now-c small { font-weight: 400; font-size: 13px; color: var(--ink-2); }
+.wx-now-kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; margin: 10px 0 0; }
+.wx-now-kv dt { font-size: 12px; color: var(--ink-2); }
+.wx-now-kv dd { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+.wx-note { margin: 10px 0 0; font-size: 13.5px; }
+.fc-head-2 { margin-top: 12px; }
+.fc-head .lg { display: inline-block; width: 10px; height: 3px; margin: 0 4px 2px 8px; vertical-align: middle; border-radius: 2px; }
+.fc-head .lg-t { background: var(--r3); }
+.fc-head .lg-r { background: var(--civic); opacity: .45; height: 8px; }
+.fc-tr .fc-rain { fill: var(--civic); opacity: .35; }
+.fc-tr .fc-temp { fill: none; stroke: var(--r3); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.fc-sum { font-size: 13px; color: var(--ink-2); margin: 0 0 8px; }
