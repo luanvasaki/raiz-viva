@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Raiz Viva | Árvores do Butantã</title>
+  <meta name="description" content="Plataforma de prevenção de queda de árvores: mapa de risco climático, painel de gestão e app do cidadão com fotos validadas." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2032%2032%27%3E%3Crect%20width%3D%2732%27%20height%3D%2732%27%20rx%3D%278%27%20fill%3D%27%2317663F%27/%3E%3Cg%20transform%3D%27translate%284%204%29%27%20fill%3D%27none%27%20stroke%3D%27%23fff%27%20stroke-width%3D%271.9%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M7.4%209.4a3.2%203.2%200%200%201-.9-6.2A4%204%200%200%201%2012%201.8a4%204%200%200%201%205.5%201.4%203.2%203.2%200%200%201-.9%206.2Z%27/%3E%3Cpath%20d%3D%27M3.5%2014h17%27%20stroke%3D%27%23F2B705%27/%3E%3Cpath%20d%3D%27M12%209.4V21M12%2015.6c-2%20.5-4.4%201.6-6.4%204.4M12%2015.6c2%20.5%204.4%201.6%206.4%204.4M9.3%2016.6c-.5%201.2-.6%202.4-.3%203.8M14.7%2016.6c.5%201.2.6%202.4.3%203.8%27/%3E%3C/g%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,100..125,400..800;1,100,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+<a class="skip" href="#main">Pular para o conteúdo</a>
+<div class="app" id="app">
+
+  <!-- ================= TOPO ================= -->
+  <header class="top">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i data-ic="raiz" data-size="22"></i></span>
+      <span class="brand-name">Raiz Viva</span>
+      <span class="brand-place">Butantã, São Paulo</span>
+    </div>
+
+    <nav class="views" role="tablist" aria-label="Áreas do sistema">
+      <button class="view-tab" role="tab" id="tab-map" aria-controls="view-map" aria-selected="true" data-view="map"><i data-ic="map" data-size="17"></i><span>Mapa de risco</span></button>
+      <button class="view-tab" role="tab" id="tab-gestao" aria-controls="view-gestao" aria-selected="false" tabindex="-1" data-view="gestao"><i data-ic="chart" data-size="17"></i><span>Gestão</span><b class="tab-count" id="tab-count" hidden>0</b></button>
+      <button class="view-tab" role="tab" id="tab-cidadao" aria-controls="view-cidadao" aria-selected="false" tabindex="-1" data-view="cidadao"><i data-ic="phone" data-size="17"></i><span>App do cidadão</span></button>
+    </nav>
+
+    <div class="top-tools">
+      <div class="wx" role="radiogroup" aria-label="Previsão simulada">
+        <button class="wx-btn" role="radio" aria-checked="false" data-wind="18"><i data-ic="sun" data-size="16"></i><span>Firme</span><small>18 km/h</small></button>
+        <button class="wx-btn" role="radio" aria-checked="true" data-wind="55"><i data-ic="rain" data-size="16"></i><span>Chuva forte</span><small>55 km/h</small></button>
+        <button class="wx-btn" role="radio" aria-checked="false" data-wind="80"><i data-ic="storm" data-size="16"></i><span>Temporal</span><small>80 km/h</small></button>
+        <button class="wx-btn wx-live" id="wx-live" role="radio" aria-checked="false" data-wind="live" title="Rajada de agora no Butantã (modelo Open-Meteo)"><i data-ic="wind" data-size="16"></i><span>Agora</span><small id="wx-live-val">buscando</small></button>
+      </div>
+      <button class="tool-btn" id="btn-voice" title="Ouvir o alerta em voz alta" aria-label="Ouvir o alerta em voz alta"><i data-ic="sound"></i></button>
+      <button class="tool-btn" id="btn-contrast" aria-pressed="false" title="Alto contraste" aria-label="Alto contraste"><i data-ic="contrast"></i></button>
+      <button class="pts-pill" id="pts-pill" title="Abrir a carteira do cidadão"><span id="pts-pill-val">0</span> pts</button>
+    </div>
+  </header>
+
+  <!-- faixa de alerta (fluxo normal, nunca cobre o mapa no celular) -->
+  <div class="alert-strip" id="alert-strip" role="status" hidden>
+    <i data-ic="alert" data-size="17"></i>
+    <p><strong id="alert-title"></strong> <span id="alert-text"></span></p>
+    <button class="link" id="btn-alert-voice">Ouvir</button>
+  </div>
+
+  <main id="main" class="main">
+
+    <!-- ================= 1. MAPA ================= -->
+    <section class="view active" id="view-map" role="tabpanel" aria-labelledby="tab-map">
+      <aside class="dock" id="dock" aria-label="Controles do mapa">
+        <div class="dock-search">
+          <i data-ic="search" data-size="16"></i>
+          <input id="search" type="search" placeholder="Espécie ou nº da árvore (ex.: eucalipto, 1584)" autocomplete="off" aria-label="Buscar árvore" />
+        </div>
+        <div class="dock-scroll">
+          <section class="blk">
+            <div class="blk-head"><h2>Cenário climático</h2><span class="muted" id="wind-label">Chuva forte</span></div>
+            <label class="slider">
+              <span class="slider-row"><span>Rajadas de vento</span><b class="mono" id="wind-readout">55 km/h · 39 mm/h</b></span>
+              <input type="range" id="wind" min="15" max="85" step="1" value="55" aria-label="Velocidade do vento em km/h" />
+              <span class="slider-ticks mono"><span>15</span><span>35</span><span>65</span><span>85</span></span>
+            </label>
+            <div class="forecast" id="forecast" aria-live="polite"></div>
+            <dl class="kpis">
+              <div><dt>Risco crítico</dt><dd class="mono" id="k-crit">0</dd></div>
+              <div><dt>Junto a fios</dt><dd class="mono" id="k-power">0</dd></div>
+              <div><dt>Saúde crítica</dt><dd class="mono" id="k-health">0</dd></div>
+            </dl>
+          </section>
+
+          <section class="blk">
+            <div class="blk-head"><h2>Camada</h2></div>
+            <div class="lenses" role="radiogroup" aria-label="Camada do mapa de calor">
+              <button class="lens" role="radio" aria-checked="true" data-mode="rain"><i data-ic="rain"></i><span><b>Risco na chuva</b><small>Estrutura, porte, vento e alvo</small></span></button>
+              <button class="lens" role="radio" aria-checked="false" data-mode="wind" tabindex="-1"><i data-ic="wind"></i><span><b>Vento × saúde</b><small>Modelo do grupo: a partir de qual rajada cada árvore preocupa</small></span></button>
+              <button class="lens" role="radio" aria-checked="false" data-mode="health" tabindex="-1"><i data-ic="health"></i><span><b>Saúde</b><small>Oco, fungo, cupim, morta</small></span></button>
+              <button class="lens" role="radio" aria-checked="false" data-mode="power" tabindex="-1"><i data-ic="zap"></i><span><b>Rede elétrica</b><small>Rede primária, transformador, poste</small></span></button>
+              <button class="lens" role="radio" aria-checked="false" data-mode="citizen" tabindex="-1"><i data-ic="camera"></i><span><b>Data das fotos</b><small>Registros recentes e desatualizados</small></span></button>
+            </div>
+            <div class="checks">
+              <label><input type="checkbox" id="chk-heat" checked /> Mancha de risco</label>
+              <label><input type="checkbox" id="chk-green" checked /> Áreas arborizadas</label>
+              <label><input type="checkbox" id="chk-alerts" checked /> Alertas cidadãos</label>
+              <label><input type="checkbox" id="chk-points" checked /> Árvores</label>
+              <label><input type="checkbox" id="chk-radius" checked /> Raio de queda</label>
+              <label><input type="checkbox" id="chk-high" /> Só risco alto</label>
+            </div>
+          </section>
+
+          <section class="blk">
+            <div class="blk-head"><h2>Onde agir primeiro</h2><button class="link" id="btn-fit">Ver tudo</button></div>
+            <ol class="zones" id="zones"></ol>
+          </section>
+
+          <section class="blk">
+            <div class="blk-head"><h2>Árvores em risco iminente</h2><span class="muted mono" id="crit-count"></span></div>
+            <ul class="rows" id="crit-list"></ul>
+          </section>
+
+          <p class="dock-foot" id="dock-foot"></p>
+        </div>
+        <button class="dock-toggle" id="dock-toggle" aria-expanded="true" aria-controls="dock" title="Recolher painel"><i data-ic="chevL" data-size="16"></i></button>
+      </aside>
+
+      <div class="map-wrap">
+        <div id="map" aria-label="Mapa de risco das árvores do Butantã"></div>
+        <div class="basemaps" role="radiogroup" aria-label="Fundo do mapa">
+          <button role="radio" aria-checked="true" data-bm="light">Mapa</button>
+          <button role="radio" aria-checked="false" data-bm="osm">Ruas</button>
+          <button role="radio" aria-checked="false" data-bm="sat">Satélite</button>
+        </div>
+        <div class="place-pin" aria-hidden="true"><span></span></div>
+        <button class="report-fab" id="btn-alert" aria-expanded="false" aria-controls="report"><i data-ic="camera" data-size="20"></i><span>Alertar</span><small id="alert-count"></small></button>
+        <section class="report" id="report" aria-label="Enviar alerta com foto" hidden></section>
+        <div class="legend" id="legend">
+          <span class="legend-title" id="legend-title">Risco de queda neste clima</span>
+          <div class="legend-scale" id="legend-scale"></div>
+          <div class="legend-ends" id="legend-ends"></div>
+          <div class="legend-green" id="legend-green"><span class="lg-bar"></span><span>Mais arborizado e saudável</span></div>
+          <div class="legend-sym">
+            <span><i class="sym sym-crit"></i>Crítico</span>
+            <span><i class="sym sym-high"></i>Alto</span>
+            <span><i class="sym sym-low"></i>Baixo</span>
+            <span><i class="sym sym-bolt"><i data-ic="zap" data-size="11"></i></i>Fios</span>
+            <span><i class="sym sym-cit"></i>Foto cidadã</span>
+            <span><i class="sym sym-ring"></i>Raio de queda</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ficha da árvore -->
+      <aside class="sheet" id="sheet" aria-label="Ficha da árvore" hidden>
+        <header class="sheet-head">
+          <div>
+            <span class="tag-no mono" id="s-no"></span>
+            <h2 id="s-name"></h2>
+            <p class="sci" id="s-sci"></p>
+          </div>
+          <button class="tool-btn" id="s-close" aria-label="Fechar ficha"><i data-ic="close"></i></button>
+        </header>
+        <div class="sheet-body" id="sheet-body"></div>
+      </aside>
+    </section>
+
+    <!-- ================= 2. GESTÃO ================= -->
+    <section class="view" id="view-gestao" role="tabpanel" aria-labelledby="tab-gestao" hidden>
+      <div class="page">
+        <header class="page-head">
+          <div>
+            <h1>Gestão da arborização</h1>
+            <p class="muted">Inventário do IPT (1.843 inspeções, 2017 a 2026), cenário climático e fotos validadas dos cidadãos.</p>
+          </div>
+          <div class="page-actions">
+            <button class="btn ghost" data-goto="map"><i data-ic="map" data-size="16"></i>Abrir mapa</button>
+          </div>
+        </header>
+
+        <section class="context" aria-label="Contexto do problema">
+          <div><strong class="mono">492</strong><p>quedas de árvore no Butantã em 2025, a maior entre as subprefeituras de São Paulo.</p><cite>Defesa Civil, via G1, 14/01/2026</cite></div>
+          <div><strong class="mono">110</strong><p>das cerca de 330 árvores derrubadas na cidade no temporal de 12/03/2025 estavam no Butantã.</p><cite>Prefeitura, via Revista Emergência</cite></div>
+          <div><strong class="mono">173 mil</strong><p>clientes sem energia no mesmo temporal; uma pessoa morreu atingida por uma árvore.</p><cite>Enel, via Revista Emergência</cite></div>
+          <div><strong class="mono">33%</strong><p>das quedas estudadas no centro de SP começaram pela raiz. Concreto no colo e podas drásticas são os principais preditores.</p><cite>Agência FAPESP</cite></div>
+        </section>
+
+        <section class="lead-row">
+          <div class="lead">
+            <span class="lead-label" id="g-lead-label">Árvores em risco crítico com vento de 55 km/h</span>
+            <strong class="lead-num mono" id="g-crit">0</strong>
+            <p id="g-lead-text"></p>
+          </div>
+          <dl class="side-stats">
+            <div><dt>Ameaça à rede elétrica</dt><dd class="mono" id="g-power">0</dd><p>árvores em conflito com rede primária, transformador ou poste, em risco alto</p></div>
+            <div><dt>Podem bloquear vias</dt><dd class="mono" id="g-traffic">0</dd><p>árvores com 15 m ou mais em risco alto</p></div>
+            <div><dt>Fotos cidadãs</dt><dd class="mono" id="g-citizen">0</dd><p id="g-citizen-text">nenhuma foto aguardando validação</p></div>
+          </dl>
+        </section>
+
+        <section class="panel" aria-labelledby="h-valid">
+          <header class="panel-head">
+            <div><h2 id="h-valid">Validação das fotos cidadãs</h2><p class="muted">A IA faz a triagem; vizinhos confirmam; o gestor decide. Pontos só são creditados depois da validação.</p></div>
+            <div class="seg" role="radiogroup" aria-label="Filtrar validações" id="vfilter">
+              <button role="radio" aria-checked="true" data-f="pendente">Pendentes</button>
+              <button role="radio" aria-checked="false" data-f="validada">Validadas</button>
+              <button role="radio" aria-checked="false" data-f="rejeitada">Rejeitadas</button>
+            </div>
+          </header>
+          <div id="valid-list" class="valid-list"></div>
+        </section>
+
+        <section class="panel" aria-labelledby="h-queue">
+          <header class="panel-head">
+            <div><h2 id="h-queue">Fila de manejo</h2><p class="muted">Ordenada pelo risco no clima simulado. Fotos cidadãs validadas sobem para o topo.</p></div>
+            <div class="seg" role="radiogroup" aria-label="Filtrar fila" id="qfilter">
+              <button role="radio" aria-checked="true" data-q="risco">Maior risco</button>
+              <button role="radio" aria-checked="false" data-q="fios">Rede elétrica</button>
+              <button role="radio" aria-checked="false" data-q="cidada">Com foto cidadã</button>
+              <button role="radio" aria-checked="false" data-q="agendada">Agendadas</button>
+            </div>
+          </header>
+          <div class="table-wrap">
+            <table class="tbl">
+              <thead><tr><th>Árvore</th><th>Risco</th><th>Saúde</th><th>Sinais</th><th>Origem</th><th><span class="sr">Ações</span></th></tr></thead>
+              <tbody id="queue"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="charts">
+          <figure class="panel chart">
+            <figcaption><h2>Espécies com mais ocorrências graves</h2><p class="muted">Tronco oco, remoção e poda emergencial por espécie.</p></figcaption>
+            <div class="chart-box tall"><canvas id="c-species" role="img" aria-label="Sibipiruna lidera com 41 ocas; eucalipto tem 17 remoções e 11 podas emergenciais."></canvas></div>
+          </figure>
+          <figure class="panel chart paradox">
+            <figcaption><h2>A aparência engana</h2><p class="muted">Árvores com oco confirmado na análise interna.</p></figcaption>
+            <div class="paradox-body">
+              <p class="paradox-num"><strong class="mono">137</strong> <span>de 153 árvores ocas estavam classificadas como <em>vigorosas</em> por fora.</span></p>
+              <div class="stack" role="img" aria-label="137 vigorosas por fora, 16 em declínio ou mortas">
+                <span style="flex:137" class="stack-a"></span><span style="flex:16" class="stack-b"></span>
+              </div>
+              <div class="stack-key"><span><i class="k-a"></i>Vigorosas por fora · 89,5%</span><span><i class="k-b"></i>Em declínio ou mortas · 10,5%</span></div>
+              <p class="note">Por isso a foto do cidadão só pode <b>piorar</b> a nota de uma árvore, nunca melhorar: oco não aparece na foto.</p>
+            </div>
+          </figure>
+          <figure class="panel chart">
+            <figcaption><h2>Manejo recomendado</h2><p class="muted">Recomendações do inventário (uma árvore pode ter mais de uma).</p></figcaption>
+            <div class="chart-box"><canvas id="c-recs" role="img" aria-label="618 podas de limpeza, 240 de adequação, 234 remoções, 75 monitoramentos e 59 podas emergenciais."></canvas></div>
+          </figure>
+          <figure class="panel chart">
+            <figcaption><h2>Inspeções por ano</h2><p class="muted">299 árvores estão sem vistoria desde 2023 ou antes.</p></figcaption>
+            <div class="chart-box"><canvas id="c-years" role="img" aria-label="Inspeções cresceram de 2 em 2017 para 827 em 2026."></canvas></div>
+          </figure>
+        </section>
+      </div>
+    </section>
+
+    <!-- ================= 3. CIDADÃO ================= -->
+    <section class="view" id="view-cidadao" role="tabpanel" aria-labelledby="tab-cidadao" hidden>
+      <div class="cit">
+        <div class="device" aria-label="Simulação do aplicativo no celular">
+          <div class="device-screen">
+            <div class="status-bar mono"><span id="sb-time">14:20</span><span>Raiz Viva</span><span>5G</span></div>
+            <div class="app-screen" id="app-screen"></div>
+            <nav class="app-nav" id="app-nav" aria-label="Navegação do app">
+              <button data-tab="home" aria-current="page"><i data-ic="home"></i><span>Início</span></button>
+              <button data-tab="missoes"><i data-ic="target"></i><span>Missões</span></button>
+              <button data-tab="camera" class="cam-btn" aria-label="Fotografar árvore"><i data-ic="camera" data-size="24"></i></button>
+              <button data-tab="ranking"><i data-ic="rank"></i><span>Ranking</span></button>
+              <button data-tab="carteira"><i data-ic="wallet"></i><span>Carteira</span></button>
+            </nav>
+          </div>
+        </div>
+
+        <aside class="backstage" aria-label="O que acontece no sistema">
+          <header class="bs-head">
+            <h2>Por trás da foto</h2>
+            <p class="muted">O que o sistema faz com cada envio, passo a passo. Valores da última foto.</p>
+          </header>
+          <ol class="pipeline" id="pipeline"></ol>
+          <section class="bs-feed">
+            <h3>Atividade no Butantã</h3>
+            <ul id="feed" class="feed"></ul>
+          </section>
+          <div class="bs-tools">
+            <button class="link" id="btn-fraud"><i data-ic="lock" data-size="15"></i>Testar antifraude: reenviar a mesma foto</button>
+            <button class="link reset" id="btn-reset"><i data-ic="refresh" data-size="15"></i>Reiniciar demonstração</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="data/trees.js"></script>
+<!-- navegação do celular: o cidadão usa o mesmo sistema do gestor, com o mapa completo -->
+<nav class="mnav" id="mnav" aria-label="Navegação">
+  <button data-go="map" aria-current="page"><i data-ic="map" data-size="22"></i><span>Mapa</span></button>
+  <button data-go="cidadao:missoes"><i data-ic="target" data-size="22"></i><span>Missões</span></button>
+  <button data-go="cidadao:camera" class="mnav-cam"><i data-ic="camera" data-size="24"></i><span>Fotografar</span></button>
+  <button data-go="cidadao:home"><i data-ic="wallet" data-size="22"></i><span>Pontos</span></button>
+  <button data-go="gestao"><i data-ic="chart" data-size="22"></i><span>Gestão</span></button>
+</nav>
+<script src="js/config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/risk.js"></script>
+<script src="js/matching.js"></script>
+<script src="js/vision.js"></script>
+<script src="js/gamification.js"></script>
+<script src="js/windmodel.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/view-map.js"></script>
+<script src="js/alerts.js"></script>
+<script src="js/view-gestao.js"></script>
+<script src="js/view-cidadao.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

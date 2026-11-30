@@ -1,0 +1,41 @@
+rules_version = '2';
+// Raiz Viva: regras do Firestore (versão para o hackathon).
+// Inventário e árvores: leitura pública, escrita só pelo backend (Cloud Functions, conta de serviço).
+// Observações e alertas: cada cidadão cria os seus; status, pontos e validação só o backend muda.
+// Extrato de pontos e resgates: o cidadão lê só os seus; ninguém escreve pelo app (append-only via Functions).
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function isGestor() { return signedIn() && request.auth.token.gestor == true; }
+
+    match /trees/{treeId} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /observations/{obsId} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isGestor());
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.status == "pendente"
+                    && !("pts" in request.resource.data);
+      allow update, delete: if false;
+    }
+    match /alerts/{alertId} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.status == "ativo";
+      allow update, delete: if false; // votos passam pela Cloud Function "voteAlert"
+    }
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+      match /ledger/{entryId} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow write: if false;
+      }
+    }
+    match /redemptions/{id} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+  }
+}
