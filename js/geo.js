@@ -13,6 +13,7 @@
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) {} };
   const pending = new Map();
   let lastOsm = 0;
+  let googleDenied = false; // a Geocoding API recusa chaves restritas por site (REQUEST_DENIED); depois da 1ª recusa, vai direto ao OSM
 
   G.coords = (t) => `${t.lat.toFixed(6)}, ${t.lon.toFixed(6)}`;
   G.mapsUrl = (t) => `https://www.google.com/maps/search/?api=1&query=${t.lat.toFixed(6)},${t.lon.toFixed(6)}`;
@@ -21,6 +22,7 @@
   async function google(t) {
     const u = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${t.lat},${t.lon}&language=${RV.CONFIG.language}&region=br&key=${encodeURIComponent(RV.CONFIG.googleMapsKey)}`;
     const j = await (await fetch(u)).json();
+    if (j.status === "REQUEST_DENIED") googleDenied = true;
     if (j.status !== "OK" || !j.results.length) throw new Error("Geocoding " + j.status);
     const r = j.results.find((x) => x.types.includes("street_address") || x.types.includes("premise")) || j.results[0];
     return { text: r.formatted_address.replace(/, Brasil$/, ""), src: "Google Geocoding API" };
@@ -44,7 +46,7 @@
     const p = (async () => {
       try {
         let r;
-        if (RV.google()) { try { r = await google(t); } catch (e) { r = await osm(t); } }
+        if (RV.google() && !googleDenied) { try { r = await google(t); } catch (e) { r = await osm(t); } }
         else r = await osm(t);
         cache[t.id] = r; persist(); return r;
       } catch (e) { return null; } finally { pending.delete(t.id); }

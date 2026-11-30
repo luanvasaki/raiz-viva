@@ -10,7 +10,7 @@
    Sem chave, o protótipo continua funcionando com serviços abertos (OpenStreetMap e Open-Meteo)
    e avisa isso na tela. */
 window.RV_CONFIG = {
-  googleMapsKey: "",
+  googleMapsKey: "AIzaSyBU4yElegmxszOFSGBTQ0zNEparzLceT-g",
   language: "pt-BR",
   region: "BR"
 };
