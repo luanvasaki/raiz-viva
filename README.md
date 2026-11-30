@@ -4,7 +4,7 @@ Prevenção de queda de árvores no Butantã: mapa de risco climático, painel d
 
 🥈 **2º lugar no Desafio Empreende com IA**, realizado no Google Engineering Center em São Paulo, em 27 de novembro de 2026, no tema cidades inteligentes.
 
-Protótipo no ar: [raiz-viva-ee4ea.web.app](https://raiz-viva-ee4ea.web.app/)
+Protótipo no ar: [raiz-viva-hackathon.web.app](https://raiz-viva-hackathon.web.app/)
 
 Como o sistema foi pensado, o que a demo simula e o modelo de vento: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
 
@@ -94,7 +94,7 @@ Serviços Google (opcional): crie uma chave no Google Cloud com **Map Tiles API*
 
 Não coloque chave de Gemini, Vertex AI ou conta de serviço nesse arquivo. Essas chamadas, na versão completa, devem ir por Cloud Function, não pelo navegador.
 
-Para publicar o hosting e as regras do Firestore (quando o projeto Firebase existir): troque o ID em `.firebaserc` e rode `firebase deploy --only hosting,firestore`. Hoje o arquivo tem um placeholder, não o ID de um projeto real.
+Para publicar o hosting e as regras do Firestore: `firebase deploy --only hosting,firestore`. O `.firebaserc` aponta para o projeto `raiz-viva-ee4ea` e o `firebase.json` publica no site `raiz-viva-hackathon`.
 
 ## Roteiro de demonstração (cerca de 3 min)
 
