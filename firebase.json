@@ -1,5 +1,6 @@
 {
   "hosting": {
+    "site": "raiz-viva-hackathon",
     "public": ".",
     "ignore": [".git", ".git/**", "**/.git/**", ".claude/**", ".gitignore", "firebase.json", "firestore.rules", "firestore.indexes.json", ".firebaserc", "**/.*", "docs/**", "README.md", "**/node_modules/**"],
     "headers": [
