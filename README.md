@@ -95,7 +95,7 @@ Abra http://localhost:8080.
 
 Também funciona dar dois cliques em `index.html`. Nesse caso, o mapa de ruas usa tiles da Esri, que não exigem cabeçalho `Referer`.
 
-Serviços Google (opcional): crie uma chave no Google Cloud com **Map Tiles API**, **Weather API** e **Geocoding API**, restrinja por referenciador HTTP ao seu domínio (`http://localhost:8080/*` e, se for publicar, o domínio do Firebase Hosting) copie `js/config.example.js` para `js/config.js` e cole a chave em `googleMapsKey`. O `js/config.js` está no `.gitignore`: a chave não vai para o GitHub, mas o `firebase deploy` publica a cópia local. Sem chave, o protótipo segue no OpenStreetMap e no Open-Meteo e avisa isso na tela.
+Serviços Google (opcional): crie uma chave no Google Cloud com **Map Tiles API** e **Weather API** (a Geocoding API recusa chaves restritas por site; o endereço vem do OpenStreetMap), restrinja por referenciador HTTP ao seu domínio (`http://localhost:8080/*` e, se for publicar, o domínio do Firebase Hosting) copie `js/config.example.js` para `js/config.js` e cole a chave em `googleMapsKey`. O `js/config.js` está no `.gitignore`: a chave não vai para o GitHub, mas o `firebase deploy` publica a cópia local. Sem chave, o protótipo segue no OpenStreetMap e no Open-Meteo e avisa isso na tela.
 
 Não coloque chave de Gemini, Vertex AI ou conta de serviço nesse arquivo. Essas chamadas, na versão completa, devem ir por Cloud Function, não pelo navegador.
 
